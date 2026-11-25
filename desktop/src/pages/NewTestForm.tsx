@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Hourglass, Save, Video } from 'lucide-react';
+import { ArrowLeft, Film, Hourglass, Save, Video } from 'lucide-react';
 import { useAuth } from '../state/AuthContext';
 import { t } from '../i18n';
 import type { Project, TestSummary } from '../types';
@@ -37,6 +37,18 @@ export function NewTestForm({
   const [waitMs, setWaitMs] = useState(1000);
   const [recordUrl, setRecordUrl] = useState('https://');
   const [recording, setRecording] = useState(false);
+  const [jamText, setJamText] = useState('');
+  const [jamToken, setJamToken] = useState<string>(() => {
+    try {
+      return localStorage.getItem('insightest.jamToken') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const [jamImporting, setJamImporting] = useState(false);
+  const [jamWarnings, setJamWarnings] = useState<string[]>([]);
+  const [jamUseVideo, setJamUseVideo] = useState(true);
+  const [jamProgress, setJamProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [otherTests, setOtherTests] = useState<TestSummary[]>([]);
@@ -70,6 +82,45 @@ export function NewTestForm({
       setError(err instanceof Error ? err.message : t('Error while recording'));
     } finally {
       setRecording(false);
+    }
+  }
+
+  /** Builds the test straight from Jam.dev recordings: events -> pw.* steps, no AI involved. */
+  async function importFromJam(): Promise<void> {
+    const urls = [...new Set(jamText.match(/https?:\/\/(?:www\.)?jam\.dev\/c\/[A-Za-z0-9-]+/g) ?? [])];
+    setError(null);
+    setJamWarnings([]);
+    if (!urls.length) {
+      setError(t('No valid Jam link found (expected https://jam.dev/c/...).'));
+      return;
+    }
+    try {
+      localStorage.setItem('insightest.jamToken', jamToken.trim());
+    } catch {
+      /* per-device convenience only */
+    }
+    setJamImporting(true);
+    const unsubscribe = window.insightest.playwright.onProgress((line) => setJamProgress(line));
+    try {
+      const result = await window.insightest.playwright.importJam(urls, jamToken, jamUseVideo);
+      if (!result.steps.length) {
+        setError(t('No user action found in the Jam.'));
+        setJamWarnings(result.warnings);
+        return;
+      }
+      const testName = name.trim() || result.title || t('describe the test here');
+      if (!name.trim() && result.title) setName(result.title);
+      const parsed = builderTestFromRecordedSteps(result.steps, testName);
+      const { code: builderCode, steps: builderSteps } = serializeBuilderTest(parsed, DEFAULT_SELECTOR_PRIORITY);
+      setCode(builderCode);
+      setSteps(builderSteps);
+      setJamWarnings(result.warnings);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Error while importing from Jam'));
+    } finally {
+      unsubscribe();
+      setJamProgress(null);
+      setJamImporting(false);
     }
   }
 
@@ -176,6 +227,37 @@ export function NewTestForm({
               <Video size={15} /> {recording ? t('Recording… (close the browser to finish)') : t('Record')}
             </button>
           </div>
+        </div>
+        <div className="field">
+          {t('Create from Jam.dev')}
+          <span className="text-xs font-normal text-ink-muted">
+            {t('Paste one or more Jam links (one per line): the test replays the recorded flow with the data entered in the Jam; where a value is missing it uses the first available one (e.g. the first select2 option).')}
+          </span>
+          <textarea value={jamText} onChange={(e) => setJamText(e.target.value)} rows={2} placeholder="https://jam.dev/c/…" className="w-full font-mono text-xs" />
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={jamToken}
+              onChange={(e) => setJamToken(e.target.value)}
+              placeholder={t('Jam personal access token')}
+              className="min-w-0 flex-1"
+            />
+            <button type="button" onClick={importFromJam} disabled={jamImporting}>
+              <Film size={15} /> {jamImporting ? t('Importing…') : t('Import from Jam')}
+            </button>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-normal text-ink-muted">
+            <input type="checkbox" checked={jamUseVideo} onChange={(e) => setJamUseVideo(e.target.checked)} className="!w-auto" />
+            {t('Read the missing values from the Jam video (local OCR: e.g. the option chosen in a select2)')}
+          </label>
+          {jamImporting && jamProgress && <span className="text-xs font-normal text-ink-muted">{jamProgress}</span>}
+          {jamWarnings.length > 0 && (
+            <ul className="list-disc pl-5 text-xs font-normal text-ink-muted">
+              {jamWarnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          )}
         </div>
         <div className="field">
           {t('Playwright code')}

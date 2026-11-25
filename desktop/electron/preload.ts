@@ -121,6 +121,9 @@ contextBridge.exposeInMainWorld('insightest', {
       ipcRenderer.invoke('playwright:augment', playwrightCode),
     recordBuilderSteps: (startUrl: string): Promise<RecordedBuilderStep[] | null> =>
       ipcRenderer.invoke('playwright:recordBuilderSteps', startUrl),
+    /** Converts Jam.dev recordings into builder steps (no AI): see electron/jamImport.ts. */
+    importJam: (urls: string[], token: string, useVideo?: boolean): Promise<{ steps: RecordedBuilderStep[]; title: string | null; warnings: string[] }> =>
+      ipcRenderer.invoke('jam:import', urls, token, useVideo),
     heal: (log: string): Promise<string | null> => ipcRenderer.invoke('playwright:heal', log),
     baseline: (
       projectId: number,

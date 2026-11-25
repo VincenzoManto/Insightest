@@ -5,6 +5,7 @@ import * as os from 'os';
 import { spawn } from 'child_process';
 import { resolveNodeModule } from './runnerCore';
 import { setMessagesLocale } from './messages';
+import { importJam } from './jamImport';
 import {
   runPlaywrightTest,
   augmentRecordedSteps,
@@ -122,6 +123,10 @@ ipcMain.handle('playwright:augment', async (_event, playwrightCode: string) => {
 
 ipcMain.handle('playwright:recordBuilderSteps', async (_event, startUrl: string) => {
   return recordBuilderSteps(startUrl);
+});
+
+ipcMain.handle('jam:import', async (event, urls: string[], token: string, useVideo?: boolean) => {
+  return importJam(urls, token, { useVideo: useVideo !== false, onProgress: (line) => event.sender.send('playwright:progress', line) });
 });
 
 ipcMain.handle('playwright:heal', async (_event, log: string) => {

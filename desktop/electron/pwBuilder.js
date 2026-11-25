@@ -105,6 +105,18 @@ class PlaywrightBuilder {
     }
     // Report failed HTTP responses without failing the test.
     trackApiErrors(page);
+    // Buffer of responses seen so far: an awaitNetworkStatus step right after a click must also match a
+    // response that arrived before the step started listening (otherwise it waits forever and fails).
+    this._responses = [];
+    this._responsesConsumed = 0;
+    page.on('response', (r) => {
+      this._responses.push(r);
+      if (this._responses.length > 500) {
+        const drop = this._responses.length - 500;
+        this._responses.splice(0, drop);
+        this._responsesConsumed = Math.max(0, this._responsesConsumed - drop);
+      }
+    });
   }
 
   // ---------------------------------------------------------------- plumbing
@@ -601,7 +613,15 @@ class PlaywrightBuilder {
 
   awaitNetworkStatus = async (url, status) => {
     url = this.clean(url);
-    await this.page.waitForResponse((r) => r.url().includes(url) && r.status() === Number(status));
+    const matches = (r) => r.url().includes(url) && r.status() === Number(status);
+    // Already arrived (e.g. a few ms after the previous click)? Consume it and move on.
+    const idx = this._responses.findIndex((r, i) => i >= this._responsesConsumed && matches(r));
+    if (idx !== -1) {
+      this._responsesConsumed = idx + 1;
+      return;
+    }
+    await this.page.waitForResponse(matches);
+    this._responsesConsumed = this._responses.length;
   };
 
   fullScreenshot = async () => {};
@@ -692,7 +712,18 @@ class PlaywrightBuilder {
   select = async (selector, option, causesNavigation = false, options = {}) => {
     const meta = this._takeMeta();
     option = String(this.clean(option) ?? '');
-    if (await this._do('Seleziona opzione', this.clean(selector), (l, extra) => l.selectOption(option, { ...options, ...extra }), meta)) await this._afterAction(causesNavigation);
+    // Empty option = "the first one available": first enabled option with a non-empty value (skips the placeholder).
+    const pick = async (l) => {
+      if (option !== '') return option;
+      const first = await l.evaluate((el) => {
+        const o = Array.from(el.options || []).find((x) => !x.disabled && x.value !== '');
+        return o ? o.value : null;
+      });
+      if (first === null) throw new Error('select: no option available');
+      console.log(`[insightest] Nessun valore registrato: scelgo la prima opzione disponibile ${JSON.stringify(first)}`);
+      return first;
+    };
+    if (await this._do('Seleziona opzione', this.clean(selector), async (l, extra) => l.selectOption(await pick(l), { ...options, ...extra }), meta)) await this._afterAction(causesNavigation);
   };
 
   /** Sets the file(s) on an <input type=file> (or a component that proxies to one). `value` is an absolute

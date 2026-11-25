@@ -1,5 +1,17 @@
 /** Italian catalogue. Keys are the English source strings (see ../i18n.ts). */
 const it: Record<string, string> = {
+  // Jam.dev import
+  'Create from Jam.dev': 'Crea da Jam.dev',
+  'Paste one or more Jam links (one per line): the test replays the recorded flow with the data entered in the Jam; where a value is missing it uses the first available one (e.g. the first select2 option).':
+    'Incolla uno o più link Jam (uno per riga): il test riproduce il flusso registrato con i dati inseriti nella Jam; dove un valore manca usa il primo disponibile (es. la prima opzione di una select2).',
+  'Jam personal access token': 'Token personale Jam',
+  'Import from Jam': 'Importa da Jam',
+  'Read the missing values from the Jam video (local OCR: e.g. the option chosen in a select2)':
+    'Leggi i valori mancanti dal video della Jam (OCR locale: es. l\'opzione scelta in una select2)',
+  'Importing…': 'Importazione…',
+  'No user action found in the Jam.': 'Nessuna azione utente trovata nella Jam.',
+  'Error while importing from Jam': "Errore durante l'importazione da Jam",
+  'No valid Jam link found (expected https://jam.dev/c/...).': 'Nessun link Jam valido trovato (atteso https://jam.dev/c/...).',
   // generic
   Language: 'Lingua',
   'Selector priority — the runner tries these recorded selectors in this order':

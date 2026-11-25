@@ -193,6 +193,7 @@ export interface InsightestBridge {
     run: (playwrightCode: string, options?: { headed?: boolean; betweenActionMs?: number; selectorPriority?: string[]; heal?: boolean; dbConnectionString?: string | null }, dependencyCodes?: string[], steps?: ResilientStepMeta[] | null, dependencySteps?: (ResilientStepMeta[] | null)[]) => Promise<RunResult>;
     augment: (playwrightCode: string) => Promise<ResilientStepMeta[]>;
     recordBuilderSteps: (startUrl: string) => Promise<RecordedBuilderStep[] | null>;
+    importJam: (urls: string[], token: string, useVideo?: boolean) => Promise<{ steps: RecordedBuilderStep[]; title: string | null; warnings: string[] }>;
     heal: (log: string) => Promise<string | null>;
     baseline: (projectId: number, baseUrl: string, tests: { id: number; playwright_code: string }[]) => Promise<BaselineResult>;
     baselineExists: (projectId: number) => Promise<boolean>;

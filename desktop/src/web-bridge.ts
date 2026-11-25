@@ -24,6 +24,7 @@ const webBridge: InsightestBridge = {
     run: desktopOnly,
     augment: desktopOnly,
     recordBuilderSteps: desktopOnly,
+    importJam: desktopOnly,
     heal: desktopOnly,
     baseline: desktopOnly,
     browserStatus: async () => false,
