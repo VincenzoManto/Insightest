@@ -783,6 +783,10 @@ class PlaywrightBuilder {
   /** A select2 step's selector may point at the widget or at its (hidden) <select> -- e.g. `[data-test="x"]`, which
    * only the <select> carries: then the thing to click is the select2 selection box rendered right after it. */
   async _select2Trigger(l) {
+    // A wrapper (e.g. the Angular <select2> host carrying data-test) that contains the rendered widget: click the
+    // widget's selection box, not the wrapper (an inline host's own click does not open the dropdown).
+    const inner = l.locator('.select2-selection').first();
+    if (await inner.count().catch(() => 0)) return inner;
     const isSelect = await l.evaluate((el) => el.tagName === 'SELECT').catch(() => false);
     if (!isSelect) return l;
     return l.locator('xpath=following-sibling::*[contains(concat(" ", normalize-space(@class), " "), " select2-container ")][1]//*[contains(concat(" ", normalize-space(@class), " "), " select2-selection ")]').first();
